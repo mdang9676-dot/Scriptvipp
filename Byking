@@ -1,0 +1,159 @@
+--[[ 
+    🚀 ROBLOX THROWER GOD MODE - VIP EDITION 🚀
+    Version: 2.0 (Ultra Optimized)
+    Features: Super Throw, Reflect, Anti-Throw, ESP, Teleport, Speed.
+]]
+
+-- ================= CONFIGURATION (Điền tên Remote vào đây nếu biết) =================
+local CONFIG = {
+    RemoteName = "ThrowEvent", -- Thay bằng tên Remote bạn tìm thấy qua RemoteSpy
+    DefaultSpeed = 16,
+    BoostSpeed = 19.2, -- Tăng 20%
+    SuperForce = 1000000000,
+}
+-- ===================================================================================
+
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
+local Window = Library.CreateLib("🌟 THROWER VIP MENU 🌟", "DarkTheme")
+
+-- Variables
+local Player = game.Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local Root = Character:WaitForChild("HumanoidRootPart")
+local Humanoid = Character:WaitForChild("Humanoid")
+
+-- Tìm Remote tự động nếu CONFIG.RemoteName trống
+local function GetRemote()
+    if CONFIG.RemoteName ~= "" then
+        return game.ReplicatedStorage:FindFirstChild(CONFIG.RemoteName, true)
+    end
+    for _, v in pairs(game.ReplicatedStorage:GetDescendants()) do
+        if v:IsA("RemoteEvent") and (v.Name:find("Throw") or v.Name:find("Push") or v.Name:find("Force")) then
+            return v
+        end
+    end
+    return nil
+end
+
+local ThrowRemote = GetRemote()
+
+-- [ MAIN TAB ]
+local Main = Window:NewTab("Combat VIP")
+local MainSection = Main:NewSection("God Mode Physics")
+
+MainSection:NewToggle("Super Throw (Lag & Fly)", "Ném văng map + Gây lag đối thủ", function(state)
+    _G.SuperThrow = state
+    if state and ThrowRemote then
+        spawn(function()
+            while _G.SuperThrow do
+                task.wait(0.1)
+                -- Gửi lực ném cực đại lên Server
+                ThrowRemote:FireServer(Vector3.new(0, CONFIG.SuperForce, 0))
+            end
+        end)
+    end
+end)
+
+MainSection:NewToggle("Anti-Throw / Reflect", "Vô hiệu hóa ném & Phản đòn x10", function(state)
+    _G.Reflect = state
+    if state then
+        -- Hooking để chặn gói tin từ Server gửi về Client
+        local oldNameCall
+        oldNameCall = hookmetamethod(game, "__namecall", function(self, ...)
+            local method = getnamecallmethod()
+            local args = {...}
+            if method == "FireClient" and (self.Name:find("Throw") or self.Name:find("Push")) then
+                if _G.Reflect then
+                    -- Phản đòn: Gửi ngược lại lực ném cho kẻ tấn công
+                    if ThrowRemote and args[1] then
+                        ThrowRemote:FireServer(Vector3.new(0, CONFIG.SuperForce * 10, 0), args[1])
+                    end
+                    return nil -- Chặn không cho mình bị văng
+                end
+            end
+            return oldNameCall(self, ...)
+        end)
+    end
+end)
+
+-- [ MOVEMENT TAB ]
+local Move = Window:NewTab("Movement")
+local MoveSection = Move:NewSection("Speed & Teleport")
+
+MoveSection:NewToggle("Speed Boost (+20%)", "Tăng tốc vĩnh viễn", function(state)
+    _G.SpeedActive = state
+    spawn(function()
+        while _G.SpeedActive do
+            if Player.Character and Player.Character:FindFirstChild("Humanoid") then
+                Player.Character.Humanoid.WalkSpeed = CONFIG.BoostSpeed
+            end
+            task.wait(0.1)
+        end
+        if Player.Character and Player.Character:FindFirstChild("Humanoid") then
+            Player.Character.Humanoid.WalkSpeed = CONFIG.DefaultSpeed
+        end
+    end)
+end)
+
+MoveSection:NewTextBox("Target Name", "Nhập tên người chơi", function(txt)
+    _G.Target = txt
+end)
+
+MoveSection:NewButton("Teleport to Target", "Di chuyển tức thời", function()
+    if _G.Target then
+        local target = game.Players:FindFirstChild(_G.Target)
+        if target and target.Character then
+            Player.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, -3)
+        end
+    end
+end)
+
+-- [ VISUALS TAB ]
+local Visuals = Window:NewTab("Visuals")
+local VisualSection = Visuals:NewSection("ESP Pro")
+
+VisualSection:NewButton("Enable Ultra ESP", "Hiện tên + Khoảng cách + Vị trí", function()
+    for _, p in pairs(game.Players:GetPlayers()) do
+        if p ~= Player and p.Character and p.Character:FindFirstChild("Head") then
+            local bgui = Instance.new("BillboardGui", p.Character.Head)
+            bgui.Name = "VIP_ESP"
+            bgui.Size = UDim2.new(0, 200, 0, 50)
+            bgui.AlwaysOnTop = true
+            bgui.ExtentsOffset = Vector3.new(0, 3, 0)
+
+            local tl = Instance.new("TextLabel", bgui)
+            tl.Size = UDim2.new(1, 0, 1, 0)
+            tl.BackgroundTransparency = 1
+            tl.TextColor3 = Color3.fromRGB(255, 255, 0) -- Màu vàng VIP
+            tl.TextStrokeTransparency = 0
+            tl.TextScaled = true
+            
+            -- Cập nhật khoảng cách theo thời gian thực
+            spawn(function()
+                while tl.Parent do
+                    if Player.Character and p.Character then
+                        local dist = math.floor((Player.Character.HumanoidRootPart.Position - p.Character.HumanoidRootPart.Position).Magnitude)
+                        tl.Text = string.format("%s\nDistance: %dm", p.Name, dist)
+                    end
+                    task.wait(0.5)
+                end
+            end)
+        end
+    end
+end)
+
+-- [ AUTO RESET LOGIC ]
+Player.CharacterAdded:Connect(function(char)
+    Character = char
+    Root = char:WaitForChild("HumanoidRootPart")
+    Humanoid = char:WaitForChild("Humanoid")
+    task.wait(1)
+    if _G.SpeedActive then Humanoid.WalkSpeed = CONFIG.BoostSpeed end
+end)
+
+-- Thông báo khi load xong
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "VIP SCRIPT LOADED",
+    Text = "Ready to dominate the server!",
+    Duration = 5
+})
